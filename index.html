@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#043c56">
+  <meta name="description" content="阿囉哈！夏威夷海島學院：國小五、六年級的 3D 群島知識冒險。">
+  <title>阿囉哈！夏威夷海島學院｜3D 群島冒險</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      color: #fff9e9;
+      background: #06394f;
+      --panel: rgba(5, 43, 61, .94);
+      --sun: #ffd477;
+      --sea: #76f0dc;
+      --coral: #ff9879;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 14px 18px 22px;
+      background:
+        radial-gradient(ellipse at 50% -20%, rgba(108, 225, 214, .18), transparent 58%),
+        linear-gradient(160deg, #075472, #04394f 56%, #092e46);
+    }
+    button { font: inherit; }
+    button:focus-visible { outline: 3px solid #fff0a6; outline-offset: 3px; }
+    .page { width: min(100%, 1540px); margin: 0 auto; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 auto 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: #e8fff3; font-size: 13px; font-weight: 900; letter-spacing: .14em; }
+    .brand-mark { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.25); border-radius: 13px; background: rgba(255,255,255,.1); font-size: 19px; }
+    .audience { padding: 7px 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 99px; background: rgba(2,34,52,.35); color: #e3fff4; font-size: 12px; white-space: nowrap; }
+    .world-shell { position: relative; height: min(80vh, 850px); min-height: 570px; overflow: hidden; border: 1px solid rgba(224, 255, 242, .28); border-radius: 25px; background: #36b9c9; box-shadow: 0 25px 80px rgba(0,0,0,.32); isolation: isolate; }
+    #scene-host { position: absolute; inset: 0; }
+    #scene-host canvas { display: block; width: 100%; height: 100%; }
+    .overlay { position: absolute; z-index: 3; }
+    .hidden { display: none !important; }
+    .hud { top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+    .hud-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .hud-pill { padding: 9px 13px; border: 1px solid rgba(229,255,248,.26); border-radius: 14px; background: rgba(3,41,57,.83); box-shadow: 0 5px 20px rgba(0,0,0,.15); color: #fff9e9; font-size: 13px; font-weight: 800; backdrop-filter: blur(7px); }
+    .hud-health { color: #ffb1a6; letter-spacing: .08em; }
+    .hud-gifts strong { color: var(--sun); }
+    .help-pill { max-width: 390px; color: #d7fff1; font-size: 11px; line-height: 1.65; text-align: right; }
+    .interaction-prompt { left: 50%; bottom: 96px; padding: 12px 17px; transform: translateX(-50%); border: 1px solid rgba(255,255,255,.35); border-radius: 14px; background: rgba(4,44,58,.92); box-shadow: 0 8px 26px rgba(0,0,0,.24); color: white; font-weight: 800; white-space: nowrap; animation: prompt-bob 1.6s ease-in-out infinite; }
+    @keyframes prompt-bob { 50% { transform: translate(-50%, -5px); } }
+    .toast { top: 76px; left: 50%; max-width: min(90%, 520px); padding: 10px 15px; transform: translateX(-50%); border: 1px solid rgba(255,255,255,.2); border-radius: 99px; background: rgba(4,44,58,.9); color: #fff8df; font-size: 13px; font-weight: 700; text-align: center; pointer-events: none; }
+    .reward-pop { z-index: 8; top: 17%; left: 50%; width: max-content; max-width: 90%; padding: 11px 18px; transform: translateX(-50%); border: 1px solid rgba(255,238,172,.6); border-radius: 99px; background: rgba(93,49,35,.88); color: #fff2bd; font-size: clamp(17px, 3vw, 26px); font-weight: 1000; text-align: center; pointer-events: none; }
+    .reward-pop-active { animation: reward-burst 1.25s ease-out both; }
+    @keyframes reward-burst { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.5); } 25% { opacity: 1; transform: translate(-50%, 0) scale(1.13); } 72% { opacity: 1; transform: translate(-50%, -5px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -24px) scale(.9); } }
+    .damage-flash::after { position: absolute; z-index: 9; inset: 0; border: 9px solid rgba(255,92,79,.75); border-radius: inherit; box-shadow: inset 0 0 80px rgba(255,50,45,.47); content: ""; pointer-events: none; animation: damage-flash .42s ease-out both; }
+    @keyframes damage-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+    .card-overlay { inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 30px 18px; background: linear-gradient(180deg, rgba(2,34,52,.12), rgba(2,34,52,.37)); }
+    .story-card, .question-card, .ending-card { width: min(100%, 670px); max-height: 100%; overflow-y: auto; border: 1px solid rgba(236,255,241,.3); border-radius: 25px; background: var(--panel); box-shadow: 0 24px 80px rgba(0,0,0,.4); backdrop-filter: blur(16px); }
+    .story-card { padding: clamp(24px, 5vw, 46px); text-align: center; }
+    .eyebrow { color: #9ff5df; font-size: 11px; font-weight: 900; letter-spacing: .2em; }
+    h1 { margin: 11px 0 3px; color: #fff0c1; font-size: clamp(34px, 6vw, 64px); font-weight: 1000; letter-spacing: .07em; line-height: 1.18; text-shadow: 0 3px 25px rgba(255,190,84,.18); }
+    .subtitle { margin: 0 0 18px; color: #95ebde; font-size: 14px; font-weight: 800; letter-spacing: .12em; }
+    .story-copy { max-width: 540px; margin: 0 auto 17px; color: #e4f8ed; font-size: 14px; line-height: 1.9; }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 0 auto 21px; }
+    .chips span { padding: 6px 10px; border: 1px solid rgba(202,249,228,.22); border-radius: 99px; background: rgba(217,255,238,.07); color: #d7ffec; font-size: 11px; }
+    .primary, .secondary { min-height: 47px; padding: 11px 20px; border: 0; border-radius: 14px; cursor: pointer; font-weight: 900; transition: transform .15s, filter .15s; }
+    .primary { background: linear-gradient(135deg, #ffe497, #ffb46f); color: #4a2d18; box-shadow: 0 8px 24px rgba(255,188,100,.2); }
+    .secondary { border: 1px solid rgba(226,255,241,.25); background: rgba(216,255,238,.08); color: #effff5; }
+    .primary:hover, .secondary:hover { transform: translateY(-2px); filter: brightness(1.06); }
+    .control-copy { margin: 13px 0 0; color: #b7dcd4; font-size: 11px; line-height: 1.8; }
+    .error-message { margin: 12px 0 0; color: #ffc0ad; font-size: 13px; }
+
+    .question-card { width: min(94%, 690px); padding: clamp(16px, 3vw, 25px); }
+    .question-top { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+    .guide-avatar { display: grid; flex: 0 0 43px; width: 43px; height: 43px; place-items: center; border: 1px solid rgba(255,255,255,.24); border-radius: 14px; background: rgba(104,224,205,.14); font-size: 22px; animation: avatar-float 2s ease-in-out infinite; }
+    @keyframes avatar-float { 50% { transform: translateY(-4px) rotate(4deg); } }
+    .guide-name { color: #a7f2dd; font-size: 12px; font-weight: 900; }
+    .question-count { margin-top: 3px; color: #c1ddd5; font-size: 11px; }
+    .question-text { margin: 0 0 13px; color: #fff5d8; font-size: clamp(16px, 2.4vw, 21px); font-weight: 900; line-height: 1.6; }
+    .match-button:hover:not(:disabled) { border-color: rgba(255,220,141,.7); background: rgba(255,223,148,.1); }
+    .match-instructions { margin: -4px 0 10px; color: #c5e1d7; font-size: 12px; line-height: 1.6; }
+    .match-board { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .match-column { display: grid; align-content: start; gap: 8px; }
+    .match-button { width: 100%; min-height: 56px; padding: 10px; border: 1px solid rgba(228,255,243,.2); border-radius: 12px; background: rgba(222,255,240,.07); color: #f1fff7; cursor: pointer; text-align: left; line-height: 1.45; overflow-wrap: anywhere; touch-action: manipulation; }
+    .match-button.selected { border-color: #ffe497; background: rgba(255,219,129,.2); }
+    .match-button.matched { border-color: rgba(115,236,176,.65); background: rgba(102,212,159,.18); color: #c9ffdb; }
+    .match-button:disabled { opacity: .58; cursor: default; }
+    .feedback { margin: 10px 0 0; padding: 10px 12px; border-radius: 11px; font-size: 12px; font-weight: 800; line-height: 1.65; }
+    .feedback.correct { border: 1px solid rgba(125,238,172,.45); background: rgba(83,189,129,.2); color: #d3ffe1; }
+    .feedback.wrong { border: 1px solid rgba(255,155,132,.48); background: rgba(201,73,71,.23); color: #ffd8cb; }
+    .question-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+    .hint-button { padding: 8px 11px; border: 1px solid rgba(255,224,151,.35); border-radius: 10px; background: rgba(255,224,151,.09); color: #ffe49f; cursor: pointer; font-size: 11px; font-weight: 900; }
+    .hint-button:disabled { opacity: .5; cursor: default; }
+    .hint-text { flex: 1; color: #ffe8ac; font-size: 11px; line-height: 1.6; }
+    .dialog-button { min-height: 39px; padding: 8px 13px; }
+
+    .touch-controls { right: 14px; bottom: 13px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 45px); gap: 5px; }
+    .touch-button { display: grid; place-items: center; border: 1px solid rgba(239,255,244,.28); border-radius: 13px; background: rgba(3,44,59,.78); color: #f2fff5; cursor: pointer; font-size: 18px; font-weight: 900; touch-action: none; user-select: none; backdrop-filter: blur(5px); }
+    .touch-button:active { background: rgba(39,155,157,.9); }
+    #move-up { grid-column: 2; grid-row: 1; }
+    #move-left { grid-column: 1; grid-row: 2; }
+    #move-down { grid-column: 2; grid-row: 2; }
+    #move-right { grid-column: 3; grid-row: 2; }
+    #interact-button { left: 14px; bottom: 17px; min-width: 104px; min-height: 49px; border: 1px solid rgba(255,255,255,.3); border-radius: 15px; background: rgba(3,44,59,.82); color: #fff3c9; cursor: pointer; font-size: 12px; font-weight: 900; touch-action: manipulation; }
+    .ending-card { width: min(100%, 570px); padding: 36px 25px; text-align: center; }
+    .ending-card.success { border-color: rgba(255,226,137,.55); }
+    .ending-card.failed { border-color: rgba(255,152,121,.58); }
+    .ending-title { margin: 9px 0 12px; color: #fff0c1; font-size: clamp(31px, 5vw, 48px); font-weight: 1000; }
+    .ending-copy { margin: 0 0 21px; color: #deeee4; font-size: 14px; line-height: 1.9; }
+    .footer-note { margin: 9px 0 0; color: #a8cbc4; font-size: 11px; line-height: 1.6; text-align: center; }
+
+    @media (max-width: 650px) {
+      body { padding: max(7px, env(safe-area-inset-top)) 7px max(7px, env(safe-area-inset-bottom)); }
+      .masthead { margin-bottom: 7px; }
+      .brand { gap: 6px; font-size: 10px; letter-spacing: .06em; }
+      .brand-mark { width: 29px; height: 29px; font-size: 16px; }
+      .audience { padding: 6px 8px; font-size: 10px; }
+      .world-shell { height: 78svh; min-height: 490px; border-radius: 16px; }
+      .hud { top: 8px; left: 7px; right: 7px; }
+      .hud-pill { padding: 7px 8px; border-radius: 10px; font-size: 10px; }
+      .hud-group { gap: 5px; }
+      .help-pill { display: none; }
+      .interaction-prompt { bottom: 96px; font-size: 12px; }
+      .touch-controls { right: 8px; bottom: 8px; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 41px); gap: 4px; }
+      .touch-button { border-radius: 11px; font-size: 16px; }
+      #interact-button { left: 8px; bottom: 9px; min-width: 92px; min-height: 45px; font-size: 11px; }
+      .card-overlay { padding: 12px 8px; }
+      .story-card { padding: 24px 16px; border-radius: 19px; }
+      .story-copy { font-size: 12px; line-height: 1.8; }
+      .chips { gap: 5px; margin-bottom: 14px; }
+      .chips span { padding: 5px 7px; font-size: 9px; }
+      .control-copy { font-size: 10px; }
+      .question-card { width: 96%; padding: 13px; border-radius: 16px; }
+      .question-top { gap: 8px; margin-bottom: 8px; }
+      .guide-avatar { flex-basis: 35px; width: 35px; height: 35px; font-size: 18px; }
+      .question-text { margin-bottom: 9px; font-size: 15px; }
+      .match-board { gap: 7px; }
+      .match-column { gap: 6px; }
+      .match-button { min-height: 52px; padding: 8px; font-size: 11px; }
+      .match-instructions { font-size: 10px; }
+      .feedback { margin-top: 7px; padding: 8px; font-size: 10px; }
+      .question-footer { gap: 7px; margin-top: 8px; }
+      .hint-button { padding: 7px 8px; font-size: 10px; }
+      .hint-text { font-size: 10px; }
+      .ending-card { padding: 28px 17px; }
+      .footer-note { font-size: 9px; }
+    }
+    @media (max-height: 650px) and (min-width: 651px) {
+      .world-shell { height: 84vh; min-height: 480px; }
+      .story-card { padding: 20px 30px; }
+      .story-copy { margin-bottom: 10px; }
+      .chips { margin-bottom: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">🌺</span><span>ALOHA ISLAND LAB</span></div>
+      <span class="audience">10–12 歲｜國小五、六年級</span>
+    </header>
+
+    <section id="world-shell" class="world-shell" aria-label="夏威夷 3D 群島遊戲">
+      <div id="scene-host"></div>
+      <div id="hud" class="overlay hud hidden" aria-live="polite">
+        <div class="hud-group">
+          <div class="hud-pill">📍 <span id="island-label">海島</span></div>
+          <div class="hud-pill hud-health">❤ <span id="health-label">♥ ♥ ♥</span></div>
+        </div>
+        <div class="hud-group">
+          <div class="hud-pill hud-gifts">🎁 <strong id="gift-label">0</strong></div>
+          <div class="hud-pill">⭐ <span id="score-label">0</span> 分</div>
+          <div class="hud-pill">任務 <span id="guide-progress">主線 0/3・加碼 0/2</span></div>
+          <div id="help-copy" class="hud-pill help-pill">WASD／方向鍵移動　・　E 進屋或與研究員交談<br>答對送禮放煙火；答錯扣一顆心，三次失誤任務失敗</div>
+        </div>
+      </div>
+
+      <div id="interaction-prompt" class="overlay interaction-prompt hidden">🚪 靠近研究屋或研究員，按 E 互動</div>
+      <div id="toast" class="overlay toast hidden" role="status" aria-live="polite"></div>
+      <div id="reward-pop" class="overlay reward-pop hidden" role="status" aria-live="polite"></div>
+      <button id="interact-button" class="overlay hidden" type="button">🚪 進入大型研究屋</button>
+      <div id="touch-controls" class="overlay touch-controls hidden" aria-label="手機移動方向">
+        <button id="move-up" class="touch-button" type="button" aria-label="向前移動">▲</button>
+        <button id="move-left" class="touch-button" type="button" aria-label="向左移動">◀</button>
+        <button id="move-down" class="touch-button" type="button" aria-label="向後移動">▼</button>
+        <button id="move-right" class="touch-button" type="button" aria-label="向右移動">▶</button>
+      </div>
+
+      <section id="intro-overlay" class="overlay card-overlay" aria-labelledby="game-title">
+        <div class="story-card">
+          <div class="eyebrow">HAWAIʻI · THREE-ISLAND ECO QUEST</div>
+          <h1 id="game-title">阿囉哈！<br>夏威夷海島學院</h1>
+          <p class="subtitle">主線研究屋 × 兩座特色島嶼研究屋</p>
+          <p class="story-copy">
+            太平洋上的海島學院正在舉辦「島嶼守護任務」！<br>
+            大型研究屋裡有珊瑚、火山和植物三個主線研究區。<br>
+            火山島與棕櫚林島也有特色研究屋，各可挑戰兩題額外連連看並領取獎勵。<br>
+            完成三間房屋共 10 題後，夜空煙火慶典就會開始。
+          </p>
+          <div class="chips"><span>火山島地形</span><span>珊瑚礁與海龜</span><span>島嶼植物與環境守護</span><span>全程連連看</span></div>
+          <button id="start-button" class="primary" type="button">登上海島開始冒險　→</button>
+          <p class="control-copy">電腦：WASD／方向鍵移動，靠近入口或研究員按 E<br>手機：使用右下方向鍵，靠近目標後點左下互動按鈕<br>完成大型屋主線後可由後門離開；再完成兩座加碼屋的題目，迎接夜間慶典。</p>
+          <p id="load-error" class="error-message hidden" role="alert"></p>
+        </div>
+      </section>
+
+      <section id="quiz-overlay" class="overlay card-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="question-text">
+        <div class="question-card">
+          <div class="question-top">
+            <div class="guide-avatar" aria-hidden="true">🌴</div>
+            <div>
+              <div id="guide-name" class="guide-name"></div>
+              <div id="question-count" class="question-count"></div>
+            </div>
+          </div>
+          <h2 id="question-text" class="question-text"></h2>
+          <p id="match-instructions" class="match-instructions hidden">先點左邊尚未配對的項目，再點右邊相符項目。配對成功會標綠並鎖定；配錯可再試。</p>
+          <div id="match-board" class="match-board hidden">
+            <div id="match-left" class="match-column" aria-label="配對題左欄"></div>
+            <div id="match-right" class="match-column" aria-label="配對題右欄"></div>
+          </div>
+          <div id="feedback" class="feedback hidden" role="status" aria-live="assertive"></div>
+          <div class="question-footer">
+            <button id="hint-button" class="hint-button" type="button">🦎 小壁虎提示</button>
+            <span id="hint-text" class="hint-text" aria-live="polite"></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="ending-overlay" class="overlay card-overlay hidden" aria-labelledby="ending-title">
+        <div id="ending-card" class="ending-card">
+          <div id="ending-eyebrow" class="eyebrow"></div>
+          <h2 id="ending-title" class="ending-title"></h2>
+          <p id="ending-copy" class="ending-copy"></p>
+          <button id="restart-button" class="primary" type="button">再玩一次・回到起點　↻</button>
+        </div>
+      </section>
+    </section>
+    <p class="footer-note">教育對象：10–12 歲國小五、六年級・夏威夷地理、生態與環境保育<br>Three.js 3D 開放式群島・大型主線研究屋與兩座特色加碼研究屋。</p>
+  </main>
+  <script type="module" src="island.js"></script>
+</body>
+</html>
