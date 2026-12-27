@@ -23,6 +23,33 @@ const islandDefs = [
 
 const researchIslandWalkRadius = 37.5;
 const researchHouseBounds = { halfWidth: 18.8, halfDepth: 14.5, exitDepth: 16.5 };
+const fieldSurveyDefinitions = [
+  {
+    x: -42,
+    z: -25,
+    islandIndex: 0,
+    title: "珊瑚礁潮汐調查",
+    fact: "珊瑚礁提供魚類和其他海洋生物重要的棲地；觀察時要避免踩踏或採集。"
+  },
+  {
+    x: 18,
+    z: -43,
+    islandIndex: 1,
+    title: "火山步道安全巡查",
+    fact: "火山地形可能持續變化。遇到封鎖線或警示時，留在安全區並遵循公告。"
+  },
+  {
+    x: 61,
+    z: 8,
+    islandIndex: 2,
+    title: "原生植物守護紀錄",
+    fact: "原生植物適應當地環境；旅行時不採集植物，也要把垃圾帶離自然區域。"
+  }
+];
+const supplyKioskPosition = {
+  x: islandDefs[0].x - 19,
+  z: islandDefs[0].z - 11
+};
 
 const guides = [
   {
@@ -108,8 +135,15 @@ let answerLocked = false;
 let hintUsed = false;
 let lives = 3;
 let score = 0;
+let questionsCompleted = 0;
 let gifts = 0;
+let currency = 0;
 let interactionTarget = -1;
+let playerVehicle;
+let vehicleDriver;
+let isDriving = false;
+let surveyStations = [];
+const completedSurveys = new Set();
 let questionTimer = 0;
 let toastTimer = 0;
 let rewardTimer = 0;
@@ -127,8 +161,10 @@ const elements = {
   endingCard: document.querySelector("#ending-card"),
   health: document.querySelector("#health-label"),
   gifts: document.querySelector("#gift-label"),
+  currency: document.querySelector("#currency-label"),
   score: document.querySelector("#score-label"),
   progress: document.querySelector("#guide-progress"),
+  surveyProgress: document.querySelector("#survey-progress"),
   island: document.querySelector("#island-label"),
   interaction: document.querySelector("#interaction-prompt"),
   interactButton: document.querySelector("#interact-button"),
@@ -772,6 +808,122 @@ function createCharacter(options) {
   return root;
 }
 
+function createElectricBuggy(position) {
+  const buggy = new THREE.Group();
+  buggy.position.set(position.x, 0.75, position.z);
+  scene.add(buggy);
+
+  const body = material("buggy-body", "#e9714f");
+  const trim = material("buggy-trim", "#183c49");
+  const seat = material("buggy-seat", "#d9b77d");
+  const glass = new THREE.MeshStandardMaterial({
+    color: "#8ce7e1",
+    emissive: "#237b80",
+    emissiveIntensity: 0.5,
+    roughness: 0.3
+  });
+  addMesh(buggy, new THREE.BoxGeometry(3.2, 0.65, 4.5), trim, [0, 0.7, 0]);
+  addMesh(buggy, new THREE.BoxGeometry(3.0, 0.78, 1.65), body, [0, 1.08, 1.02]);
+  addMesh(buggy, new THREE.BoxGeometry(2.85, 0.48, 1.18), body, [0, 0.96, -1.42]);
+  addMesh(buggy, new THREE.BoxGeometry(2.65, 0.2, 1.22), seat, [0, 1.42, -0.5]);
+  addMesh(buggy, new THREE.BoxGeometry(0.13, 1.75, 0.13), trim, [-1.25, 1.75, -1.45]);
+  addMesh(buggy, new THREE.BoxGeometry(0.13, 1.75, 0.13), trim, [1.25, 1.75, -1.45]);
+  addMesh(buggy, new THREE.BoxGeometry(0.13, 1.75, 0.13), trim, [-1.25, 1.75, 0.62]);
+  addMesh(buggy, new THREE.BoxGeometry(0.13, 1.75, 0.13), trim, [1.25, 1.75, 0.62]);
+  addMesh(buggy, new THREE.BoxGeometry(2.65, 0.13, 0.13), trim, [0, 2.58, -1.45]);
+  addMesh(buggy, new THREE.BoxGeometry(2.65, 0.13, 0.13), trim, [0, 2.58, 0.62]);
+  addMesh(buggy, new THREE.TorusGeometry(0.42, 0.09, 8, 18), trim, [0, 1.88, 0.63]);
+  for (const x of [-1.45, 1.45]) {
+    for (const z of [-1.38, 1.38]) {
+      const wheel = addMesh(
+        buggy,
+        new THREE.CylinderGeometry(0.58, 0.58, 0.38, 14),
+        material("buggy-tire", "#18242a"),
+        [x, 0.56, z]
+      );
+      wheel.rotation.z = Math.PI / 2;
+      addMesh(buggy, new THREE.CylinderGeometry(0.28, 0.28, 0.4, 12), material("buggy-hub", "#f0c873"), [x, 0.56, z]).rotation.z = Math.PI / 2;
+    }
+  }
+  for (const x of [-0.95, 0.95]) {
+    addMesh(buggy, new THREE.SphereGeometry(0.25, 12, 8), glass, [x, 1.3, 1.88]);
+    addMesh(buggy, new THREE.BoxGeometry(0.28, 0.24, 0.22), material("buggy-lamp", "#fff0a8"), [x, 1.1, 2.12]);
+  }
+
+  vehicleDriver = createCharacter({
+    name: "島嶼學員",
+    skin: "#d18f68",
+    shirt: "#f06459",
+    pants: "#214c70",
+    hair: "#26212a",
+    hairstyle: "ponytail",
+    accessory: "bandana",
+    player: true
+  });
+  vehicleDriver.scale.setScalar(0.62);
+  vehicleDriver.position.set(0, 0.58, -0.48);
+  vehicleDriver.rotation.y = Math.PI;
+  buggy.add(vehicleDriver);
+
+  const marker = addMesh(
+    scene,
+    new THREE.TorusGeometry(2.15, 0.12, 8, 28),
+    material("buggy-marker", "#ffe28a"),
+    [position.x, 0.72, position.z]
+  );
+  marker.rotation.x = -Math.PI / 2;
+  return { root: buggy, marker };
+}
+
+function createFieldSurveyStation(definition, index) {
+  const station = new THREE.Group();
+  station.position.set(definition.x, 0.74, definition.z);
+  scene.add(station);
+  const color = ["#59e3d0", "#ff9a67", "#c5e87b"][index];
+  const ring = addMesh(
+    station,
+    new THREE.TorusGeometry(1.35, 0.16, 10, 32),
+    material(`survey-ring-${index}`, color),
+    [0, 0.18, 0]
+  );
+  ring.rotation.x = -Math.PI / 2;
+  const beacon = addMesh(
+    station,
+    new THREE.OctahedronGeometry(0.8, 1),
+    material(`survey-beacon-${index}`, color),
+    [0, 1.7, 0]
+  );
+  const pedestal = addMesh(
+    station,
+    new THREE.CylinderGeometry(0.58, 0.86, 0.38, 8),
+    material("survey-pedestal", "#f4e3bd"),
+    [0, 0.28, 0]
+  );
+  pedestal.rotation.y = Math.PI / 8;
+  const label = createTextSprite(definition.title, "rgba(4,48,62,.91)");
+  label.scale.set(10, 2.1, 1);
+  label.position.set(0, 4.0, 0);
+  station.add(label);
+  return { ...definition, index, root: station, ring, beacon };
+}
+
+function createSupplyKiosk(position) {
+  const kiosk = new THREE.Group();
+  kiosk.position.copy(position);
+  scene.add(kiosk);
+  addMesh(kiosk, new THREE.BoxGeometry(4.5, 0.45, 2.8), material("kiosk-counter", "#a96f4a"), [0, 0.8, 0]);
+  addMesh(kiosk, new THREE.BoxGeometry(4.9, 0.25, 3.2), material("kiosk-canopy", "#f0b765"), [0, 3.0, 0]);
+  for (const x of [-1.9, 1.9]) {
+    addMesh(kiosk, new THREE.CylinderGeometry(0.12, 0.15, 2.7, 8), material("kiosk-post", "#794f3b"), [x, 1.75, 0]);
+  }
+  addMesh(kiosk, new THREE.BoxGeometry(1.8, 0.9, 0.22), material("kiosk-sign", "#257d79"), [0, 2.2, 1.48]);
+  const sign = createTextSprite("海島補給站", "rgba(4,48,62,.92)");
+  sign.scale.set(8.5, 1.8, 1);
+  sign.position.set(0, 4.35, 0);
+  kiosk.add(sign);
+  return kiosk;
+}
+
 function createWorld() {
   hemisphereLight = new THREE.HemisphereLight("#e3ffff", "#927351", 2.15);
   scene.add(hemisphereLight);
@@ -862,6 +1014,10 @@ function createWorld() {
   player.position.set(islandDefs[0].x - 30, 0.86, islandDefs[0].z + 13);
   playerRoot.position.y = 0.0;
   scene.add(player);
+  playerVehicle = createElectricBuggy(new THREE.Vector3(player.position.x + 4, 0, player.position.z + 1.2));
+  vehicleDriver.visible = false;
+  surveyStations = fieldSurveyDefinitions.map(createFieldSurveyStation);
+  createSupplyKiosk(new THREE.Vector3(supplyKioskPosition.x, 0.75, supplyKioskPosition.z));
 
   const startSign = createTextSprite("學院集合沙灘", "rgba(5,54,66,.85)");
   startSign.scale.set(10, 2.2, 1);
@@ -1117,8 +1273,21 @@ function startGame() {
     door.openSign.visible = false;
   }
   gifts = 0;
+  currency = 0;
   lives = 3;
   score = 0;
+  questionsCompleted = 0;
+  completedSurveys.clear();
+  for (const station of surveyStations) {
+    station.root.visible = true;
+  }
+  isDriving = false;
+  playerRoot.visible = true;
+  vehicleDriver.visible = false;
+  playerVehicle.root.position.set(islandDefs[0].x - 26, 0.75, islandDefs[0].z + 14.2);
+  playerVehicle.root.rotation.y = 0;
+  playerVehicle.root.visible = true;
+  playerVehicle.marker.visible = true;
   activeGuideIndex = -1;
   activeHouseIndex = 0;
   nearbyHouseIndex = -1;
@@ -1154,6 +1323,22 @@ function enterNearbyHouse() {
     exitThroughBackDoor();
     return;
   }
+  if (gameState === "playing" && isDriving) {
+    leaveVehicle();
+    return;
+  }
+  if (gameState === "playing" && interactionTarget === -5) {
+    enterVehicle();
+    return;
+  }
+  if (gameState === "playing" && interactionTarget === -8) {
+    purchaseHeart();
+    return;
+  }
+  if (gameState === "playing" && interactionTarget <= -20 && interactionTarget > -30) {
+    completeFieldSurvey(-20 - interactionTarget);
+    return;
+  }
   if (gameState === "playing" && interactionTarget === -2 && nearbyHouseIndex >= 0) {
     enterHouse(nearbyHouseIndex);
     return;
@@ -1164,6 +1349,64 @@ function enterNearbyHouse() {
     return;
   }
   if (interactionTarget >= 0) beginGuideQuestions(interactionTarget, activeHouseIndex !== 0);
+}
+
+function enterVehicle() {
+  if (!playerVehicle || isDriving) return;
+  isDriving = true;
+  player.position.set(playerVehicle.root.position.x, 0.86, playerVehicle.root.position.z);
+  playerRoot.visible = false;
+  vehicleDriver.visible = true;
+  playerVehicle.marker.visible = false;
+  clearWalkKeys();
+  showToast("電動越野車已啟動！沿海岸步道探索三座島嶼；按 E 下車。");
+}
+
+function leaveVehicle() {
+  if (!playerVehicle || !isDriving) return;
+  const forwardX = Math.sin(playerVehicle.root.rotation.y);
+  const forwardZ = Math.cos(playerVehicle.root.rotation.y);
+  const exitX = playerVehicle.root.position.x + forwardX * 3;
+  const exitZ = playerVehicle.root.position.z + forwardZ * 3;
+  player.position.set(
+    isWalkable(exitX, exitZ) ? exitX : playerVehicle.root.position.x,
+    0.86,
+    isWalkable(exitX, exitZ) ? exitZ : playerVehicle.root.position.z
+  );
+  playerRoot.rotation.y = playerVehicle.root.rotation.y;
+  playerRoot.visible = true;
+  vehicleDriver.visible = false;
+  playerVehicle.marker.visible = true;
+  isDriving = false;
+  clearWalkKeys();
+  showToast("已停好電動越野車。靠近車輛後可再次上車。");
+}
+
+function completeFieldSurvey(index) {
+  const station = surveyStations[index];
+  if (!station || completedSurveys.has(index)) return;
+  completedSurveys.add(index);
+  station.root.visible = false;
+  currency += 30;
+  score += 5;
+  updateHud();
+  showToast(`${station.title}完成：${station.fact}　+30 海島幣`);
+}
+
+function purchaseHeart() {
+  const heartCost = 60;
+  if (lives >= 3) {
+    showToast("愛心目前是滿的，先繼續探索吧！");
+    return;
+  }
+  if (currency < heartCost) {
+    showToast(`海島幣不足。補給一顆愛心需要 ${heartCost} 枚；完成題目或生態調查可賺取海島幣。`);
+    return;
+  }
+  currency -= heartCost;
+  lives += 1;
+  updateHud();
+  showToast(`補給完成！愛心恢復一格，花費 ${heartCost} 枚海島幣。`);
 }
 
 function enterHouse(houseIndex) {
@@ -1331,11 +1574,13 @@ function completeQuestion() {
   if (answerLocked || gameState !== "quiz") return;
   answerLocked = true;
   score += 10;
+  questionsCompleted += 1;
   gifts += 1;
+  currency += 25;
   updateHud();
   elements.hintButton.classList.add("hidden");
   elements.feedback.className = "feedback correct";
-  elements.feedback.textContent = `答對！獲得一份海島禮物。${activeQuestion.explanation}`;
+  elements.feedback.textContent = `答對！獲得一份海島禮物與 25 枚海島幣。${activeQuestion.explanation}`;
   playSound(correctAudio, "答對音效");
   showReward();
   makeFireworks(new THREE.Vector3(player.position.x, 5.8, player.position.z - 1));
@@ -1453,7 +1698,7 @@ function finishGame(success) {
     victoryFireworkTimer = 0;
     elements.endingEyebrow.textContent = "ALL ISLAND HOMES CLEARED!";
     elements.endingTitle.textContent = "恭喜完成所有題目！";
-    elements.endingCopy.textContent = `大型研究屋與兩座特色研究屋的題目全部完成！共答對 ${score / 10} / 10 題，收集 ${gifts} 份海島禮物。`;
+    elements.endingCopy.textContent = `大型研究屋與兩座特色研究屋的題目全部完成！共答對 ${questionsCompleted} / 10 題，收集 ${gifts} 份海島禮物，並完成 ${completedSurveys.size} / ${surveyStations.length} 個生態調查。`;
     makeFireworks(new THREE.Vector3(player.position.x, 16, player.position.z));
   } else {
     gameState = "failed";
@@ -1465,7 +1710,7 @@ function finishGame(success) {
 }
 
 function showReward() {
-  elements.rewardPop.textContent = "🎆 煙火綻放！　🎁 +1 海島禮物";
+  elements.rewardPop.textContent = "🎆 煙火綻放！　🎁 +1 禮物　🪙 +25 海島幣";
   elements.rewardPop.classList.remove("hidden");
   elements.rewardPop.classList.remove("reward-pop-active");
   void elements.rewardPop.offsetWidth;
@@ -1487,15 +1732,19 @@ function showToast(message) {
 function updateHud() {
   elements.health.textContent = lives ? `${"♥ ".repeat(lives).trim()}${"♡ ".repeat(3 - lives)}` : "♡ ♡ ♡";
   elements.gifts.textContent = String(gifts);
+  elements.currency.textContent = String(currency);
   elements.score.textContent = String(score);
   elements.progress.textContent = `主線 ${completedGuides.size}/${guides.length}・加碼 ${completedBonusHouses.size}/2`;
+  elements.surveyProgress.textContent = `${completedSurveys.size}/${surveyStations.length}`;
   elements.help.innerHTML = gameState === "exit"
     ? "WASD／方向鍵走到屋內後門　・　E 離開<br>三位研究員已完成，後門已解鎖"
     : gameState === "inside"
       ? activeHouseIndex === 0
         ? "WASD／方向鍵在大型研究屋移動　・　靠近研究員按 E<br>三位主線完成後由後門離開，再完成兩間加碼屋"
         : "WASD／方向鍵在加碼研究屋移動　・　靠近研究員按 E<br>完成後從前門返回島上；兩間加碼屋都要完成"
-      : "WASD／方向鍵移動　・　靠近房屋按 E 進入<br>三間房屋共 10 題全完成後夜空煙火慶典開始";
+      : isDriving
+        ? "WASD／方向鍵駕駛越野車　・　按 E 下車<br>調查三島生態熱點，完成題目可賺海島幣"
+        : "WASD／方向鍵移動　・　E 上車或互動<br>完成研究任務與三島生態調查，賺取海島幣";
 }
 
 function playSound(audio, label) {
@@ -1589,7 +1838,7 @@ function updatePlayer(delta, elapsed) {
   if (length === 0) return;
   dx /= length;
   dz /= length;
-  const speed = 13.5;
+  const speed = isDriving ? 27 : 13.5;
   let nextX = player.position.x + dx * speed * delta;
   let nextZ = player.position.z + dz * speed * delta;
   if (gameState === "inside" || gameState === "exit") {
@@ -1609,8 +1858,14 @@ function updatePlayer(delta, elapsed) {
     if (isWalkable(nextX, player.position.z)) player.position.x = nextX;
     if (isWalkable(player.position.x, nextZ)) player.position.z = nextZ;
   }
-  playerRoot.rotation.y = Math.atan2(dx, dz);
-  playerRoot.position.y = Math.sin(elapsed * 11) * 0.035;
+  const heading = Math.atan2(dx, dz);
+  if (isDriving) {
+    playerVehicle.root.position.set(player.position.x, 0.75, player.position.z);
+    playerVehicle.root.rotation.y = heading;
+  } else {
+    playerRoot.rotation.y = heading;
+    playerRoot.position.y = Math.sin(elapsed * 11) * 0.035;
+  }
 }
 
 function updateInteraction() {
@@ -1678,6 +1933,64 @@ function updateInteraction() {
     elements.interactButton.classList.add("hidden");
     return;
   }
+  if (isDriving) {
+    interactionTarget = -5;
+    elements.interaction.classList.remove("hidden");
+    elements.interactButton.classList.remove("hidden");
+    elements.interaction.textContent = "🚙 電動越野車已就緒，按 E 下車";
+    elements.interactButton.textContent = "🚙 下車";
+    updateIslandLabel();
+    return;
+  }
+
+  let nearestStation = null;
+  let nearestStationDistance = Infinity;
+  for (const station of surveyStations) {
+    if (completedSurveys.has(station.index)) continue;
+    const distance = Math.hypot(player.position.x - station.x, player.position.z - station.z);
+    if (distance < nearestStationDistance) {
+      nearestStationDistance = distance;
+      nearestStation = station;
+    }
+  }
+  if (nearestStation && nearestStationDistance < 4.2) {
+    interactionTarget = -20 - nearestStation.index;
+    elements.interaction.classList.remove("hidden");
+    elements.interactButton.classList.remove("hidden");
+    elements.interaction.textContent = `🧭 ${nearestStation.title}：靠近並按 E 記錄觀察`;
+    elements.interactButton.textContent = "🧭 開始生態調查";
+    updateIslandLabel();
+    return;
+  }
+
+  const vehicleDistance = Math.hypot(
+    player.position.x - playerVehicle.root.position.x,
+    player.position.z - playerVehicle.root.position.z
+  );
+  if (vehicleDistance < 4.8) {
+    interactionTarget = -5;
+    elements.interaction.classList.remove("hidden");
+    elements.interactButton.classList.remove("hidden");
+    elements.interaction.textContent = "🚙 電動越野車：按 E 上車，沿步道探索三島";
+    elements.interactButton.textContent = "🚙 駕駛越野車";
+    updateIslandLabel();
+    return;
+  }
+
+  const kioskDistance = Math.hypot(
+    player.position.x - supplyKioskPosition.x,
+    player.position.z - supplyKioskPosition.z
+  );
+  if (kioskDistance < 5.2) {
+    interactionTarget = -8;
+    elements.interaction.classList.remove("hidden");
+    elements.interactButton.classList.remove("hidden");
+    elements.interaction.textContent = `🏝️ 海島補給站：60 海島幣兌換一顆愛心（目前 ${lives}/3）`;
+    elements.interactButton.textContent = "💚 兌換愛心";
+    updateIslandLabel();
+    return;
+  }
+
   let nearestHouse = -1;
   let nearestDistance = Infinity;
   for (const house of houseViews) {
@@ -1730,6 +2043,15 @@ function animate(now = 0) {
     player.position.y + cameraOffset.y,
     player.position.z + cameraOffset.z
   );
+  if (isDriving) {
+    const heading = playerVehicle.root.rotation.y;
+    desiredCamera.set(
+      player.position.x - Math.sin(heading) * 18,
+      player.position.y + 12,
+      player.position.z - Math.cos(heading) * 18
+    );
+    target.set(player.position.x, player.position.y + 2.5, player.position.z);
+  }
   const insideHouse = gameState === "inside" || gameState === "quiz" || gameState === "exit";
   const celebrating = gameState === "ending" && successEnding;
   if (insideHouse) {
@@ -1760,6 +2082,12 @@ function animate(now = 0) {
 
   for (const guide of guideMeshes) {
     guide.root.position.y = guide.baseY + Math.sin(elapsed * 2 + guide.phase) * 0.07;
+  }
+  for (const station of surveyStations) {
+    if (!station.root.visible) continue;
+    station.ring.rotation.z += delta * 0.55;
+    station.beacon.position.y = 1.7 + Math.sin(elapsed * 2.2 + station.index) * 0.18;
+    station.beacon.rotation.y += delta * 0.9;
   }
   renderer.render(scene, camera);
 }

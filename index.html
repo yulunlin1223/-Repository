@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#043c56">
-  <meta name="description" content="阿囉哈！夏威夷海島學院：國小五、六年級的 3D 群島知識冒險。">
-  <title>阿囉哈！夏威夷海島學院｜3D 群島冒險</title>
+  <meta name="description" content="ALOHA: Pacific Frontier 是一款 3D 夏威夷群島生態冒險，探索、駕駛、調查並完成環境知識挑戰。">
+  <title>ALOHA: Pacific Frontier｜夏威夷群島守護者</title>
   <style>
     :root {
       color-scheme: dark;
@@ -45,6 +45,7 @@
     .hud-pill { padding: 9px 13px; border: 1px solid rgba(229,255,248,.26); border-radius: 14px; background: rgba(3,41,57,.83); box-shadow: 0 5px 20px rgba(0,0,0,.15); color: #fff9e9; font-size: 13px; font-weight: 800; backdrop-filter: blur(7px); }
     .hud-health { color: #ffb1a6; letter-spacing: .08em; }
     .hud-gifts strong { color: var(--sun); }
+    .hud-currency strong { color: #ffe28a; font-variant-numeric: tabular-nums; }
     .help-pill { max-width: 390px; color: #d7fff1; font-size: 11px; line-height: 1.65; text-align: right; }
     .interaction-prompt { left: 50%; bottom: 96px; padding: 12px 17px; transform: translateX(-50%); border: 1px solid rgba(255,255,255,.35); border-radius: 14px; background: rgba(4,44,58,.92); box-shadow: 0 8px 26px rgba(0,0,0,.24); color: white; font-weight: 800; white-space: nowrap; animation: prompt-bob 1.6s ease-in-out infinite; }
     @keyframes prompt-bob { 50% { transform: translate(-50%, -5px); } }
@@ -60,10 +61,10 @@
     .story-card { padding: clamp(24px, 5vw, 46px); text-align: center; }
     .eyebrow { color: #9ff5df; font-size: 11px; font-weight: 900; letter-spacing: .2em; }
     h1 { margin: 11px 0 3px; color: #fff0c1; font-size: clamp(34px, 6vw, 64px); font-weight: 1000; letter-spacing: .07em; line-height: 1.18; text-shadow: 0 3px 25px rgba(255,190,84,.18); }
-    .subtitle { margin: 0 0 18px; color: #95ebde; font-size: 14px; font-weight: 800; letter-spacing: .12em; }
+    .subtitle { margin: 0 0 18px; color: #95ebde; font-size: 12px; font-weight: 900; letter-spacing: .12em; }
     .story-copy { max-width: 540px; margin: 0 auto 17px; color: #e4f8ed; font-size: 14px; line-height: 1.9; }
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 0 auto 21px; }
-    .chips span { padding: 6px 10px; border: 1px solid rgba(202,249,228,.22); border-radius: 99px; background: rgba(217,255,238,.07); color: #d7ffec; font-size: 11px; }
+    .chips span { padding: 7px 11px; border: 1px solid rgba(202,249,228,.24); border-radius: 99px; background: linear-gradient(135deg, rgba(217,255,238,.1), rgba(217,255,238,.035)); color: #e4fff2; font-size: 11px; box-shadow: inset 0 1px rgba(255,255,255,.07); }
     .primary, .secondary { min-height: 47px; padding: 11px 20px; border: 0; border-radius: 14px; cursor: pointer; font-weight: 900; transition: transform .15s, filter .15s; }
     .primary { background: linear-gradient(135deg, #ffe497, #ffb46f); color: #4a2d18; box-shadow: 0 8px 24px rgba(255,188,100,.2); }
     .secondary { border: 1px solid rgba(226,255,241,.25); background: rgba(216,255,238,.08); color: #effff5; }
@@ -160,7 +161,7 @@
 <body>
   <main class="page">
     <header class="masthead">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">🌺</span><span>ALOHA ISLAND LAB</span></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">🌺</span><span>ALOHA · PACIFIC FRONTIER</span></div>
       <span class="audience">10–12 歲｜國小五、六年級</span>
     </header>
 
@@ -173,8 +174,10 @@
         </div>
         <div class="hud-group">
           <div class="hud-pill hud-gifts">🎁 <strong id="gift-label">0</strong></div>
+          <div class="hud-pill hud-currency">🪙 <strong id="currency-label">0</strong> 海島幣</div>
           <div class="hud-pill">⭐ <span id="score-label">0</span> 分</div>
           <div class="hud-pill">任務 <span id="guide-progress">主線 0/3・加碼 0/2</span></div>
+          <div class="hud-pill">🧭 生態調查 <span id="survey-progress">0/3</span></div>
           <div id="help-copy" class="hud-pill help-pill">WASD／方向鍵移動　・　E 進屋或與研究員交談<br>答對送禮放煙火；答錯扣一顆心，三次失誤任務失敗</div>
         </div>
       </div>
@@ -194,16 +197,15 @@
         <div class="story-card">
           <div class="eyebrow">HAWAIʻI · THREE-ISLAND ECO QUEST</div>
           <h1 id="game-title">阿囉哈！<br>夏威夷海島學院</h1>
-          <p class="subtitle">主線研究屋 × 兩座特色島嶼研究屋</p>
+          <p class="subtitle">PACIFIC FRONTIER · OPEN-WORLD ECO ADVENTURE</p>
           <p class="story-copy">
-            太平洋上的海島學院正在舉辦「島嶼守護任務」！<br>
-            大型研究屋裡有珊瑚、火山和植物三個主線研究區。<br>
-            火山島與棕櫚林島也有特色研究屋，各可挑戰兩題額外連連看並領取獎勵。<br>
-            完成三間房屋共 10 題後，夜空煙火慶典就會開始。
+          三座島嶼正等待新一代海洋探險家。駕駛電動越野車穿越海岸步道，拜訪研究員、調查生態熱點，守護珊瑚、火山與原生植物。<br>
+          完成連連看賺取海島幣，探索調查站領取額外報酬，還能到補給站兌換愛心。<br>
+          完成五位研究員的任務迎接煙火；三島生態調查是額外探索挑戰。
           </p>
-          <div class="chips"><span>火山島地形</span><span>珊瑚礁與海龜</span><span>島嶼植物與環境守護</span><span>全程連連看</span></div>
+          <div class="chips"><span>🌋 火山地質</span><span>🐢 珊瑚與海龜</span><span>🌿 島嶼保育</span><span>🚙 電動越野車</span><span>🪙 探索賺取海島幣</span></div>
           <button id="start-button" class="primary" type="button">登上海島開始冒險　→</button>
-          <p class="control-copy">電腦：WASD／方向鍵移動，靠近入口或研究員按 E<br>手機：使用右下方向鍵，靠近目標後點左下互動按鈕<br>完成大型屋主線後可由後門離開；再完成兩座加碼屋的題目，迎接夜間慶典。</p>
+          <p class="control-copy">電腦：WASD／方向鍵移動，E 互動或上下車；靠近研究員開始連連看<br>手機：使用方向鍵與互動按鈕。每題可用小壁虎提示；補給站可用海島幣兌換愛心。</p>
           <p id="load-error" class="error-message hidden" role="alert"></p>
         </div>
       </section>
@@ -240,7 +242,7 @@
         </div>
       </section>
     </section>
-    <p class="footer-note">教育對象：10–12 歲國小五、六年級・夏威夷地理、生態與環境保育<br>Three.js 3D 開放式群島・大型主線研究屋與兩座特色加碼研究屋。</p>
+    <p class="footer-note">教育對象：10–12 歲國小五、六年級・夏威夷地理、生態與環境保育<br>Three.js 3D 開放世界・電動越野車・三島生態調查・研究屋連連看。</p>
   </main>
   <script type="module" src="island.js"></script>
 </body>
